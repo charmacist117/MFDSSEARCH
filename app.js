@@ -4820,6 +4820,38 @@ function setCategoryTab(categoryName) {
   setWorkspaceTab(currentWorkspaceTab());
 }
 
+function navigationPath() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("category");
+  url.searchParams.delete("tab");
+  url.searchParams.delete("settingsTab");
+  if (activeCategory !== "home") {
+    url.searchParams.set("category", activeCategory);
+    url.searchParams.set("tab", activeWorkspaceTab);
+    if (activeWorkspaceTab === "settings") url.searchParams.set("settingsTab", activeOpenApiSettingsTab);
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+function rememberNavigation() {
+  const path = navigationPath();
+  if (path !== `${location.pathname}${location.search}${location.hash}`) history.pushState(null, "", path);
+}
+
+function restoreNavigation() {
+  const params = new URLSearchParams(location.search);
+  const category = params.get("category");
+  if (!["human", "vet", "aquatic"].includes(category)) {
+    showHome();
+    return;
+  }
+  activeWorkspaceTab = ["search", "compare", "group", "settings"].includes(params.get("tab")) ? params.get("tab") : "search";
+  activeOpenApiSettingsTab = params.get("settingsTab") === "help" ? "help" : "status";
+  setCategoryTab(category);
+}
+
+window.addEventListener("popstate", restoreNavigation);
+
 function syncVisibleCompareForms() {
   if (!compareSlots) return;
   compareSlots.querySelectorAll("[data-slot-id]").forEach((slotEl) => {
@@ -4851,12 +4883,14 @@ function applyRangeToForm(formEl, range) {
 workspaceTabs.forEach((button) => {
   button.addEventListener("click", () => {
     setWorkspaceTab(button.dataset.workspaceTab);
+    rememberNavigation();
   });
 });
 
 openApiSettingsTabs.forEach((button, index) => {
   button.addEventListener("click", () => {
     setOpenApiSettingsTab(button.dataset.apiSettingsTab);
+    rememberNavigation();
     if (activeOpenApiSettingsTab === "status") loadOpenApiStatus();
   });
   button.addEventListener("keydown", (event) => {
@@ -4890,12 +4924,14 @@ homeSearchResults?.addEventListener("click", (event) => {
   const openCategoryButton = event.target.closest("[data-home-open-category]");
   if (openCategoryButton) {
     openHomeCategoryResults(openCategoryButton.dataset.homeOpenCategory);
+    rememberNavigation();
     return;
   }
 
   const resultButton = event.target.closest("[data-home-result]");
   if (!resultButton) return;
   openHomeResult(resultButton.dataset.homeResult, resultButton.dataset.homeIndex);
+  rememberNavigation();
 });
 
 homeSearchInput?.addEventListener("focus", () => {
@@ -4911,11 +4947,15 @@ homeSearchInput?.addEventListener("blur", () => {
   }
 });
 
-homeButton?.addEventListener("click", showHome);
+homeButton?.addEventListener("click", () => {
+  showHome();
+  rememberNavigation();
+});
 
 categoryTabs.forEach((button) => {
   button.addEventListener("click", () => {
     setCategoryTab(button.dataset.categoryTab);
+    rememberNavigation();
   });
 });
 
@@ -5411,4 +5451,4 @@ function initColumnResize(table = document.querySelector(".result-table"), width
   });
 }
 
-showHome();
+restoreNavigation();
